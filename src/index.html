@@ -258,6 +258,27 @@
   .lmode button { border: 0; background: none; height: 32px; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
   .lmode button.on { background: var(--blue); color: #fff; }
 
+  /* ---------- 시험 준비 ---------- */
+  .exam { padding: 0 12px 12px; margin-bottom: 12px; }
+  .exam::before { margin: 0 -12px 10px; }
+  .exam.past { opacity: .7; }
+  .ehead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .ename { font-size: 16px; }
+  .edate { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .dd { font-family: var(--px); font-size: 22px; color: var(--ink); white-space: nowrap; }
+  .dd.hot { color: var(--blue); }
+  .eprog { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; font-size: 12.5px; color: var(--ink-2); }
+  .eprog .tbar2 { height: 8px; }
+  .eitems .task { grid-template-columns: 30px 1fr auto; padding: 9px 0; }
+  .eitems .task .tt { font-size: 14px; }
+  .edel { display: flex; align-items: center; gap: 6px; justify-content: flex-end; margin-top: 8px; font-size: 13px; }
+  .edel .btn { height: 30px; font-size: 12.5px; }
+  .alt2 { border: 0; background: none; padding: 0; font-size: 12px; color: var(--ink-3); text-decoration: underline; }
+  .pastx { margin-top: 18px; }
+  .pastx summary { cursor: pointer; font-size: 13px; color: var(--ink-2); margin-bottom: 10px; }
+  .xbtn { border: 0; background: none; color: #fff; padding: 0 0 0 4px; display: inline-flex; }
+  .xbtn svg { width: 9px; height: 9px; }
+
   /* ---------- 계획 ---------- */
   .dnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
   .dnav .btn { height: 34px; padding: 0 10px; font-size: 13px; }
@@ -528,6 +549,15 @@
 <script src="fb.js"></script>
 <script>
 const SUBJ = ['국어', '수학', '영어', '탐구', '기타'];
+// 대학생은 과목을 직접 추가한다 (users 문서의 courses). 고등학생은 위의 기본 과목.
+function isUniv(sid = S.sid) { return student(sid)?.level === 'univ'; }
+function subjList(sid = S.sid) {
+  if (!isUniv(sid)) return SUBJ;
+  const c = (student(sid)?.courses || []).filter(Boolean);
+  return [...c, '기타'];
+}
+// 지금 고른 과목이 목록에 없으면 첫 과목으로 맞춘다
+function fitSubj(v, sid) { const l = subjList(sid); return l.includes(v) ? v : l[0]; }
 // 과목마다 틀리는 이유가 다르다. 순서대로 01, 02 … 번호가 붙는다.
 const CLS_BY = {
   '국어': [
@@ -564,6 +594,15 @@ const CLS_BY = {
     { k: '계산 실수', d: '계산 과정에서 틀림' },
     { k: '시간 부족', d: '풀 수 있었는데 시간이 모자랐음' },
   ],
+  '대학': [
+    { k: '개념 이해 부족', d: '개념·원리를 제대로 이해하지 못했음' },
+    { k: '암기 부족', d: '정의·공식·용어를 외우지 못했음' },
+    { k: '풀이·계산 실수', d: '풀이 과정이나 계산에서 틀림' },
+    { k: '문제 해석 실수', d: '문제가 묻는 것·조건을 잘못 읽음' },
+    { k: '응용 못 함', d: '배운 내용을 새 문제에 적용하지 못함' },
+    { k: '서술 부족', d: '서술형에서 핵심 키워드·근거를 빠뜨림' },
+    { k: '시간 부족', d: '풀 수 있었는데 시간이 모자랐음' },
+  ],
   '기타': [
     { k: '발상 놓침', d: '풀이 아이디어·접근법이 떠오르지 않음' },
     { k: '실수', d: '알았는데 계산·조건·읽기에서 놓침' },
@@ -573,7 +612,7 @@ const CLS_BY = {
   ],
 };
 for (const l of Object.values(CLS_BY)) l.forEach((c, i) => { c.n = i + 1; });
-function clsFor(subj) { return CLS_BY[subj] || CLS_BY['기타']; }
+function clsFor(subj) { return CLS_BY[subj] || (isUniv() ? CLS_BY['대학'] : CLS_BY['기타']); }
 // 예전 기록과 과목 없는 화면(전체 막대 등)에서 쓰는 전체 목록
 const CLS = [...new Map(Object.values(CLS_BY).flat().map(c => [c.k, c])).values()];
 const ALIAS = { '모름': '개념 부족', '확신 없음': '헷갈림' }; // 예전 분류 이름
@@ -599,6 +638,12 @@ const STARTER = {
   '개념 부족': ['공식 기억 안 남', '정의 헷갈림', '예외 경우 모름'],
   '헷갈림': ['비슷한 개념 혼동', '근거 없이 고름'],
   '시간 부족': ['앞 문제에 시간 씀', '검산 못 함', '계산이 느림'],
+  '개념 이해 부족': ['원리 설명 못 함', '정의 헷갈림'],
+  '암기 부족': ['공식 기억 안 남', '용어 정의 못 외움'],
+  '풀이·계산 실수': ['단위 실수', '부호 실수', '중간 계산 실수'],
+  '문제 해석 실수': ['묻는 것 잘못 읽음', '조건 빠뜨림'],
+  '응용 못 함': ['예제와 다른 유형', '두 개념 연결 못 함'],
+  '서술 부족': ['키워드 빠뜨림', '근거 없이 결론만 씀'],
 };
 // 기록에 실제로 나온 유형을 많은 순으로 (막대·리포트용)
 function typeKeys(list) { const m = {}; list.forEach(x => { const t = typeOf(x); if (t) m[t] = (m[t] || 0) + 1; }); return Object.keys(m).sort((a, b) => m[b] - m[a]); }
@@ -665,7 +710,8 @@ const S = {
   form: blankForm(), saving: false, formMsg: '', formErr: false,
   addingStudent: false, detail: null, confirmDel: false, copied: false,
   fresh: null, tSubj: '수학', tMsg: '', tConfirm: false, tTask: '',
-  tasks: [], planDate: today(), tf: { subj: '수학', text: '', how: '', target: 0 },
+  tasks: [], exams: [], planMode: 'day', examOpen: false, ef: { subj: '', name: '중간고사', date: '', items: '' }, examDel: '', cIn: '', eIn: {},
+  planDate: today(), tf: { subj: '수학', text: '', how: '', target: 0 },
 };
 
 function blankForm() { return { date: today(), subj: '', cls: '', reason: '', other: '', file: null, preview: '', tags: [], tagIn: '', redo: false }; }
@@ -783,7 +829,9 @@ function pureOn(sid, date) { return S.sessions.filter(x => x.sid === sid && x.da
     if (!snap.metadata.fromCache) got.e = true; done(); safeRender();
   }, () => { clearTimeout(timer); setNote('기록을 불러오지 못했어요.'); });
   db.collection('tasks').onSnapshot(snap => {
-    S.tasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.tasks = all.filter(x => x.kind !== 'exam');
+    S.exams = all.filter(x => x.kind === 'exam');
     if (!snap.metadata.fromCache) got.k = true; done(); safeRender();
   }, () => { got.k = true; done(); });
   db.collection('sessions').onSnapshot(snap => {
@@ -872,12 +920,67 @@ function miniPlan() {
     <button class="btn line" data-tab="plan" style="width:100%;margin-top:8px">${ICON.list}${l.length ? '계획 전체 보기' : '오늘 계획 세우기'}</button></div>`;
 }
 
+function miniExam() {
+  const up = examsOf(S.sid).filter(e => e.date && e.date >= today()).slice(0, 2);
+  if (!up.length) return '';
+  return `<div class="h" style="margin-top:0"><h2>다가오는 시험</h2></div><div class="pmini win">${up.map(e => { const it = e.items || [], d = it.filter(x => x.done).length; return `<button class="srow" data-goexam="1" style="grid-template-columns:62px 1fr auto"><span class="dd ${+dday(e.date).slice(2) <= 7 || dday(e.date) === 'D-DAY' ? 'hot' : ''}">${dday(e.date)}</span><span><span class="t">${esc(e.subj)} ${esc(e.name)}</span><span class="s">${fmt(e.date)}</span></span><span class="s">${d}/${it.length}</span></button>`; }).join('')}</div>`;
+}
+
 function planView() {
+  const seg = `<div class="lmode" role="tablist"><button class="${S.planMode === 'day' ? 'on' : ''}" data-pmode="day">오늘 할 일</button><button class="${S.planMode === 'exam' ? 'on' : ''}" data-pmode="exam">시험 준비</button></div>`;
+  if (S.planMode === 'exam') return seg + examView(S.sid);
+  return seg + dayPlanView();
+}
+
+// ---------- 시험 준비 체크리스트 ----------
+function dday(date) { const n = Math.round((new Date(date + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5); return n === 0 ? 'D-DAY' : n > 0 ? 'D-' + n : '끝'; }
+function examsOf(sid) { return S.exams.filter(x => x.sid === sid).sort((a, b) => (a.date || '').localeCompare(b.date || '')); }
+function examCard(e, ro) {
+  const items = e.items || [], d = items.filter(x => x.done).length;
+  const past = e.date < today();
+  const pct = items.length ? Math.round(d / items.length * 100) : 0;
+  return `<article class="exam win ${past ? 'past' : ''}">
+    <div class="ehead"><div><span class="stag">${esc(e.subj)}</span> <b class="ename">${esc(e.name)}</b><div class="edate">${e.date ? fmt(e.date) : '날짜 없음'}</div></div>
+      <span class="dd ${!past && dday(e.date) !== 'D-DAY' && +dday(e.date).slice(2) <= 7 ? 'hot' : ''}">${e.date ? dday(e.date) : ''}</span></div>
+    <div class="eprog"><span class="tbar2" style="width:auto;flex:1"><i style="width:${pct}%"></i></span><span>${d}/${items.length} · ${pct}%</span></div>
+    <div class="eitems">${items.map(it => `<div class="task ${it.done ? 'done' : ''}">
+        <button class="ck" ${ro ? 'disabled' : `data-eck="${esc(e.id)}" data-it="${esc(it.id)}"`} role="checkbox" aria-checked="${!!it.done}" aria-label="${esc(it.text)}">${ICON.save}</button>
+        <div><div class="tt">${esc(it.text)}</div></div>
+        ${ro ? '' : `<div class="ta">${it.done ? '' : `<button class="btn line" style="height:30px;font-size:12px;padding:0 8px" data-etoday="${esc(e.id)}" data-it="${esc(it.id)}">오늘 할 일로</button>`}<button class="icon-btn rm" data-erm="${esc(e.id)}" data-it="${esc(it.id)}" aria-label="삭제">${ICON.x}</button></div>`}
+      </div>`).join('') || '<p class="muted" style="margin:8px 0">아직 공부할 것이 없어요.</p>'}</div>
+    ${ro ? '' : `<div class="trow"><input class="tin" data-ein="${esc(e.id)}" type="text" maxlength="80" placeholder="공부할 것 추가 (예: 3장 연습문제)" value="${esc(S.eIn[e.id] || '')}"><button class="btn solid" data-eadd="${esc(e.id)}">${ICON.plus}추가</button></div>
+      <div class="edel">${S.examDel === e.id ? `<span>이 시험을 지울까요?</span><button class="btn danger" data-edelok="${esc(e.id)}">지우기</button><button class="btn line" data-edelno="1">취소</button>` : `<button class="alt2" data-edel="${esc(e.id)}">시험 지우기</button>`}</div>`}
+  </article>`;
+}
+function examView(sid) {
+  const univ = isUniv(sid);
+  const all = examsOf(sid), up = all.filter(e => !e.date || e.date >= today()), past = all.filter(e => e.date && e.date < today());
+  const ef = S.ef; ef.subj = fitSubj(ef.subj);
+  const courses = univ ? `<div class="h" style="margin-top:0"><h2>내 과목</h2><span class="aside">${(student(sid)?.courses || []).length}개</span></div>
+    <div class="box win" style="margin-top:0"><div class="tgs">${(student(sid)?.courses || []).map(c => `<span class="tg on">${esc(c)}<button class="xbtn" data-crm="${esc(c)}" aria-label="${esc(c)} 빼기">${ICON.x}</button></span>`).join('') || '<span class="muted">수강하는 과목을 추가해 주세요.</span>'}</div>
+      <div class="trow"><input class="tin" id="cIn" type="text" maxlength="30" placeholder="예: 일반화학, 미적분학, 경제학원론" value="${esc(S.cIn)}"><button class="btn solid" data-act="addCourse">${ICON.plus}과목 추가</button></div></div>` : '';
+  const form = S.examOpen ? `<div class="addt win" style="margin-top:12px">
+      <span class="flab">과목</span><div class="opts">${subjList(sid).map(x => `<button type="button" class="opt ${ef.subj === x ? 'on' : ''}" data-efsubj="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <span class="flab" style="margin-top:12px">시험</span><div class="tgt" style="margin-top:0">${['중간고사', '기말고사', '퀴즈', '과제·발표', '모의고사'].map(n => `<button class="chip ${ef.name === n ? 'on' : ''}" data-efname="${n}">${n}</button>`).join('')}</div>
+      <div class="trow"><input class="tin" id="efName" type="text" maxlength="30" placeholder="시험 이름 직접 쓰기" value="${esc(ef.name)}"><input class="tin" id="efDate" type="date" value="${esc(ef.date)}" style="flex:0 0 150px" aria-label="시험 날짜"></div>
+      <span class="flab" style="margin-top:12px">시험까지 공부할 것 <small>한 줄에 하나씩</small></span>
+      <textarea id="efItems" placeholder="예:&#10;1~3장 개념 정리&#10;4장 연습문제 풀기&#10;지난 퀴즈 오답 다시 보기&#10;기출 1회 풀기">${esc(ef.items)}</textarea>
+      <div class="rowb"><button class="btn solid" data-act="saveExam">${ICON.save}시험 만들기</button><button class="btn line" data-act="closeExam">닫기</button></div>
+    </div>` : `<button class="btn solid" style="width:100%;margin-top:12px" data-act="openExam">${ICON.plus}시험 추가</button>`;
+  const near = up[0];
+  const main = `<div class="lead"><h2><mark>시험</mark> 준비</h2>${near && near.date ? `<span class="count">${dday(near.date)}</span>` : ''}</div>
+    <p class="lead-sub">${near ? `가장 가까운 시험: ${esc(near.subj)} ${esc(near.name)}${near.date ? ' · ' + fmt(near.date) : ''}` : '시험을 추가하고, 시험까지 공부할 것을 체크리스트로 적어 두세요.'}</p>
+    ${up.length ? up.map(e => examCard(e)).join('') : `<button class="empty win act" data-act="openExam">${SPARK}다가오는 시험이 없어요.<span class="cta">${ICON.plus}시험 추가</span></button>`}
+    ${past.length ? `<details class="pastx"><summary>지난 시험 ${past.length}개</summary>${past.slice().reverse().map(e => examCard(e)).join('')}</details>` : ''}`;
+  return `<div class="cols"><section>${main}</section><aside class="side">${courses}${form}</aside></div>`;
+}
+
+function dayPlanView() {
   const date = S.planDate, isToday = date === today();
   const l = tasksOn(S.sid, date);
   const d = l.filter(x => x.done).length;
   const left = isToday ? leftover(S.sid) : [];
-  const tf = S.tf;
+  const tf = S.tf; tf.subj = fitSubj(tf.subj);
   const label = isToday ? '오늘' : date === addDays(today(), 1) ? '내일' : date === addDays(today(), -1) ? '어제' : fmtShort(date);
   const head = `<div class="dnav"><button class="btn line" data-pday="-1">${ICON.back}이전</button>
       <div class="dl">${fmt(date)}<small>${label}${!isToday ? ` · <button data-pday="0">오늘로</button>` : ''}</small></div>
@@ -886,7 +989,7 @@ function planView() {
     ${l.length ? blocks(d * 60, l.length).replace('목표의', '계획의') : ''}
     <p class="lead-sub">${!l.length ? '무엇을 공부할지 먼저 적어 두세요.' : d === l.length ? '계획한 공부를 모두 끝냈어요.' : `남은 할 일 ${l.length - d}개 · ▶를 누르면 그 할 일로 순공 타이머가 켜져요.`}</p>`;
   const form = `<div class="addin">
-      <div class="opts" role="radiogroup" aria-label="과목">${SUBJ.map(x => `<button type="button" role="radio" aria-checked="${tf.subj === x}" class="opt ${tf.subj === x ? 'on' : ''}" data-tfsubj="${x}">${x}</button>`).join('')}</div>
+      <div class="opts" role="radiogroup" aria-label="과목">${subjList().map(x => `<button type="button" role="radio" aria-checked="${tf.subj === x}" class="opt ${tf.subj === x ? 'on' : ''}" data-tfsubj="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <div class="trow"><input class="tin" id="tIn" type="text" maxlength="60" placeholder="무엇을: 예) 미적분 40문제 풀이" value="${esc(tf.text)}" aria-label="무엇을 공부할지"></div>
       <div class="trow"><input class="tin" id="tHow" type="text" maxlength="60" placeholder="어떻게: 예) 50분 안에 빠르게" value="${esc(tf.how)}" aria-label="어떻게 공부할지"><button class="btn solid" data-act="addTask">${ICON.plus}추가</button></div>
       <div class="tgt">${HOWS.map(h => `<button class="chip ${tf.how === h ? 'on' : ''}" data-tfhow="${esc(h)}">${esc(h)}</button>`).join('')}</div>
@@ -939,7 +1042,7 @@ function homeView() {
         </div></article>`).join('')}` : '';
   const thisWeek = mine.filter(x => x.date >= wk);
   const redoLeft = mine.filter(x => x.nextDue && !x.graduated).length;
-  const side = `${miniPlan()}<div class="h"><h2>오늘 공부</h2></div>${miniStudy()}
+  const side = `${miniExam()}${miniPlan()}<div class="h"><h2>오늘 공부</h2></div>${miniStudy()}
     <div class="h"><h2>이번 주 오답</h2><span class="aside">최근 7일</span></div>
     <div class="sheet-grid">
       <div class="cell"><span class="k">올린 문제</span><span class="v">${thisWeek.length}</span></div>
@@ -968,6 +1071,7 @@ function studyView() {
   const otherT = T && T.sid !== S.sid;
   const t = mineT ? tNow() : { total: 0, away: 0, pure: 0 };
   const run = mineT && !mineT.pausedAt;
+  if (!mineT) S.tSubj = fitSubj(S.tSubj);
   const subj = mineT ? mineT.subj : S.tSubj;
   const goal = goalOf(S.sid);
   const tp = todayPure(S.sid) + t.pure;
@@ -982,7 +1086,7 @@ function studyView() {
   const timer = `<section class="timer win blue">
       <div class="clock ${run ? 'run' : mineT ? 'paused' : ''}" ${mineT ? 'data-clock="big"' : ''}>${clockStr(t.pure)}</div>
       <div class="tstate">${otherT ? `<b>${esc(studentName(T.sid))}</b> 학생 타이머가 켜져 있어요` : !mineT ? '과목을 고르고 시작하세요' : run ? `<b>${esc(subj)}</b> 공부 중 · ${hm(mineT.start)}부터` : `<b>${esc(subj)}</b> 멈춤`}</div>
-      <div class="tsub" role="radiogroup" aria-label="과목">${SUBJ.map(s => `<button type="button" role="radio" aria-checked="${subj === s}" class="opt ${subj === s ? 'on' : ''}" data-tsubj="${s}" ${mineT ? 'disabled' : ''}>${s}</button>`).join('')}</div>
+      <div class="tsub" role="radiogroup" aria-label="과목">${subjList().map(s => `<button type="button" role="radio" aria-checked="${subj === s}" class="opt ${subj === s ? 'on' : ''}" data-tsubj="${esc(s)}" ${mineT ? 'disabled' : ''}>${esc(s)}</button>`).join('')}</div>
       ${(() => { if (mineT) return mineT.taskId ? `<div class="tlink"><span class="lbl">연결된 할 일</span><span class="chip on">${esc(mineT.taskText || '')}</span></div>` : ''; const tl = tasksOn(S.sid, today()).filter(x => !x.done); return tl.length && !otherT ? `<div class="tlink"><span class="lbl">오늘 할 일과 연결 (선택)</span><button class="chip ${!S.tTask ? 'on' : ''}" data-ttask="">연결 안 함</button>${tl.map(x => `<button class="chip ${S.tTask === x.id ? 'on' : ''}" data-ttask="${esc(x.id)}">${esc(x.subj)} · ${esc(x.text)}</button>`).join('')}</div>` : ''; })()}
       <div class="tacts">${acts}</div>
       <div class="away"><div><span class="k">전체</span><span class="v">${hhmm(t.total)}</span></div><div><span class="k">이탈</span><span class="v ${t.away >= 60 ? 'warn' : ''}">${hhmm(t.away)}</span></div><div><span class="k">이탈 횟수</span><span class="v ${mineT && mineT.leaves ? 'warn' : ''}">${mineT ? mineT.leaves : 0}</span></div></div>
@@ -1011,7 +1115,7 @@ function uploadView() {
     <div>
     <div class="form win">
       <div class="frow"><span class="flab">날짜</span><input type="date" class="date" id="fDate" value="${esc(F.date)}" aria-label="날짜"></div>
-      <div class="frow"><span class="flab">과목</span><div class="opts" role="radiogroup" aria-label="과목">${SUBJ.map(s => `<button type="button" role="radio" aria-checked="${F.subj === s}" class="opt ${F.subj === s ? 'on' : ''}" data-subj="${s}">${s}</button>`).join('')}</div></div>
+      <div class="frow"><span class="flab">과목</span><div class="opts" role="radiogroup" aria-label="과목">${subjList().map(s => `<button type="button" role="radio" aria-checked="${F.subj === s}" class="opt ${F.subj === s ? 'on' : ''}" data-subj="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>
       <div class="frow"><span class="flab">왜 틀렸나요 <small>하나만 고르기</small></span>
         ${F.subj ? '' : '<p class="muted" style="margin:0 0 6px">과목을 먼저 고르면 그 과목에 맞는 이유가 나와요.</p>'}
         <div class="marks" role="radiogroup" aria-label="분류">${(F.subj ? clsFor(F.subj) : []).map(c => `<button type="button" role="radio" aria-checked="${F.cls === c.k}" class="mrow ${F.cls === c.k ? 'on' : ''} ${fr === 'cls:' + c.k ? 'fresh' : ''}" data-cls="${c.k}"><span class="no">${String(c.n).padStart(2, '0')}</span><span><span class="t">${c.k}</span><span class="d">${c.d}</span></span></button>`).join('')}</div></div>
@@ -1059,7 +1163,7 @@ function bindForm() {
 }
 
 function filterRows() {
-  const subj = ['전체', ...SUBJ].map(v => `<button class="chip ${S.f.subj === v ? 'on' : ''}" data-fsubj="${v}">${v}</button>`).join('');
+  const subj = ['전체', ...subjList()].map(v => `<button class="chip ${S.f.subj === v ? 'on' : ''}" data-fsubj="${esc(v)}">${esc(v)}</button>`).join('');
   const tagRow = S.f.tag ? `<div class="chiprow" style="margin-top:8px"><button class="tg on" data-ftagclear="1">#${esc(S.f.tag)} ${ICON.x}</button></div>` : '';
   const mine = S.entries.filter(x => x.sid === S.sid);
   const types = S.f.subj !== '전체' ? clsFor(S.f.subj).map(c => c.k) : typeKeys(mine);
@@ -1102,7 +1206,7 @@ function patternView(sid, coach) {
   const side = `<div class="h" style="margin-top:0"><h2>유형별</h2><span class="aside">${list.length}문제</span></div>
     <div class="box win" style="margin-top:0">${(typeKeys(list).length ? bars(typeKeys(list).slice(0, 8), list, typeOf, false, k => `<span class="ctag">${esc(k)}</span>`) : '<p class="muted" style="margin:4px 0">아직 기록이 없어요.</p>')}</div>
     <div class="h"><h2>과목별</h2></div>
-    <div class="box win" style="margin-top:0">${bars(SUBJ, list, 'subj', true)}</div>
+    <div class="box win" style="margin-top:0">${bars(subjList(sid), list, 'subj', true)}</div>
     <div class="h"><h2>시험 전 체크리스트</h2><span class="aside">시험 직전에 읽기</span></div>
     <div class="box win" style="margin-top:0"><textarea class="exam" id="examBox" aria-label="시험 전 체크리스트">${esc(stats.length ? examText(stats) : '패턴이 쌓이면 여기에 "시험 볼 때 조심할 것" 목록이 만들어져요.')}</textarea>
       <div class="rowb" style="margin-top:10px"><button class="btn solid" data-act="copyExam">${S.copiedExam ? '복사했어요' : '체크리스트 복사'}</button></div></div>`;
@@ -1173,7 +1277,7 @@ function bars(keys, list, field, alt, label) {
 function periodLabel() { return S.period === 'week' ? '최근 7일' : S.period === 'month' ? '최근 30일' : '지금까지'; }
 
 function reportText(sid, list, ses, tks = []) {
-  const bySubj = SUBJ.map(k => [k, list.filter(x => x.subj === k).length]).filter(v => v[1]);
+  const bySubj = subjList(sid).map(k => [k, list.filter(x => x.subj === k).length]).filter(v => v[1]);
   const byCls = typeKeys(list).map(k => [k, list.filter(x => typeOf(x) === k).length]);
   const grad = list.filter(x => x.graduated).length;
   const redo = list.filter(x => x.nextDue || x.graduated).length;
@@ -1210,13 +1314,14 @@ function coachDetail(sid) {
       <div class="cell"><span class="k">계획 달성</span><span class="v">${tks.length ? planRate(tks) : '-'}<small>${tks.length ? '%' : ''}</small></span></div>
     </div>
     <div class="cols" style="margin-top:4px"><section>
+      ${examsOf(sid).filter(e => !e.date || e.date >= today()).length ? `<div class="h" style="margin-top:12px"><h2>시험 준비</h2></div>${examsOf(sid).filter(e => !e.date || e.date >= today()).map(e => examCard(e, true)).join('')}` : ''}
       <div class="h" style="margin-top:12px"><h2>오늘 할 일</h2><span class="aside">밀린 다시 풀기 ${due}개</span></div>
       ${tasksOn(sid, today()).length ? `<div class="tasks win">${tasksOn(sid, today()).map(x => taskRow(x, { coach: true })).join('')}</div>` : '<div class="empty win" style="padding-bottom:16px">오늘 계획이 없어요.</div>'}
       <div class="box win"><div class="flab">최근 7일 순공 <small>목표 ${dur(goalOf(sid) * 60)}</small></div>${weekChart(sid)}</div>
       <div class="h"><h2>반복 패턴</h2><span class="aside">${periodLabel()}</span></div>
       ${tagStats(list).length ? `<div class="plist win">${tagStats(list).slice(0, 6).map((o, i) => patRow(o, i, { static: true })).join('')}</div>` : '<div class="empty win" style="padding-bottom:16px">패턴이 붙은 오답이 없어요.</div>'}
       <div class="box win"><div class="flab">유형별</div>${(typeKeys(list).length ? bars(typeKeys(list).slice(0, 8), list, typeOf, false, k => `<span class="ctag">${esc(k)}</span>`) : '<p class="muted" style="margin:4px 0">아직 기록이 없어요.</p>')}</div>
-      <div class="box win"><div class="flab">과목</div>${bars(SUBJ, list, 'subj', true)}</div>
+      <div class="box win"><div class="flab">과목</div>${bars(subjList(sid), list, 'subj', true)}</div>
     </section><aside class="side">
       <div class="box win"><label class="flab" for="reportBox">학부모 리포트 초안</label>
         <textarea class="report" id="reportBox">${esc(reportText(sid, list, ses, tks))}</textarea>
@@ -1240,6 +1345,18 @@ document.addEventListener('click', async e => {
   if (d.tsubj) { S.tSubj = d.tsubj; S.tTask = ''; render(); return; }
   if (d.ttask !== undefined) { S.tTask = d.ttask; const k = S.tasks.find(x => x.id === d.ttask); if (k) S.tSubj = k.subj; render(); return; }
   if (d.tfsubj) { S.tf.subj = d.tfsubj; render(); return; }
+  if (d.pmode) { S.planMode = d.pmode; render(); return; }
+  if (d.goexam) { S.tab = 'plan'; S.planMode = 'exam'; window.scrollTo(0, 0); render(); return; }
+  if (d.efsubj) { S.ef.subj = d.efsubj; render(); return; }
+  if (d.efname) { S.ef.name = d.efname; render(); return; }
+  if (d.crm) { await setCourses((student(S.sid)?.courses || []).filter(c => c !== d.crm)); return; }
+  if (d.eck) { await examItem(d.eck, d.it, it => ({ ...it, done: !it.done })); return; }
+  if (d.erm) { await examItem(d.erm, d.it, () => null); return; }
+  if (d.eadd) { const v = (S.eIn[d.eadd] || '').trim(); if (!v) return; S.eIn[d.eadd] = ''; await examItems(d.eadd, l => [...l, { id: uid(), text: v, done: false }]); return; }
+  if (d.etoday) { await examToToday(d.etoday, d.it); return; }
+  if (d.edel) { S.examDel = d.edel; render(); return; }
+  if (d.edelno) { S.examDel = ''; render(); return; }
+  if (d.edelok) { S.examDel = ''; try { await S.db.doc('tasks/' + d.edelok).delete(); } catch (err) { setNote(writeErr(err)); } return; }
   if (d.tfhow !== undefined) { S.tf.how = S.tf.how === d.tfhow ? '' : d.tfhow; render(); document.getElementById('tHow')?.focus(); return; }
   if (d.tftgt !== undefined) { S.tf.target = +d.tftgt; render(); return; }
   if (d.pday !== undefined) { S.planDate = +d.pday === 0 ? today() : addDays(S.planDate, +d.pday); render(); return; }
@@ -1272,6 +1389,10 @@ document.addEventListener('click', async e => {
     case 'back': S.coachSid = null; render(); break;
     case 'tStart': startTimer(S.tTask); break;
     case 'addTask': await addTask(); break;
+    case 'addCourse': { const v = S.cIn.trim(); const cur = student(S.sid)?.courses || []; if (v && !cur.includes(v)) { S.cIn = ''; await setCourses([...cur, v]); } break; }
+    case 'openExam': S.examOpen = true; S.planMode = 'exam'; render(); break;
+    case 'closeExam': S.examOpen = false; render(); break;
+    case 'saveExam': await saveExam(); break;
     case 'openAdd': S.addOpen = true; render(); document.getElementById('tIn')?.focus(); break;
     case 'closeAdd': S.addOpen = false; render(); break;
     case 'addTag': { const v = document.getElementById('fTag')?.value || S.form.tagIn; toggleTag(v); S.form.tagIn = ''; render(); document.getElementById('fTag')?.focus(); break; }
@@ -1293,7 +1414,21 @@ document.addEventListener('click', async e => {
     }
   }
 });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'cIn') S.cIn = t.value;
+  else if (t.id === 'efName') S.ef.name = t.value;
+  else if (t.id === 'efDate') S.ef.date = t.value;
+  else if (t.id === 'efItems') S.ef.items = t.value;
+  else if (t.dataset && t.dataset.ein) S.eIn[t.dataset.ein] = t.value;
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  if (e.target.id === 'cIn') { e.preventDefault(); document.querySelector('[data-act="addCourse"]')?.click(); }
+  if (e.target.dataset && e.target.dataset.ein) { e.preventDefault(); document.querySelector(`[data-eadd="${CSS.escape(e.target.dataset.ein)}"]`)?.click(); }
+});
 document.addEventListener('change', e => {
+  if (e.target.id === 'efDate') S.ef.date = e.target.value;
   if (e.target.id === 'sidSel') { S.sid = e.target.value; S.form = blankForm(); S.formMsg = ''; S.tMsg = ''; render(); }
 });
 document.addEventListener('keydown', e => {
@@ -1331,6 +1466,36 @@ async function addTask() {
 async function toggleTask(id) {
   const k = S.tasks.find(x => x.id === id); if (!k) return;
   try { await S.db.doc('tasks/' + id).update({ done: !k.done, doneAt: !k.done ? Date.now() : null }); } catch (err) { setNote(writeErr(err)); }
+  // 시험 체크리스트에서 보낸 할 일이면 그쪽도 같이 체크
+  if (k.examId && k.itemId) await examItem(k.examId, k.itemId, it => ({ ...it, done: !k.done }));
+}
+function uid() { return Math.random().toString(36).slice(2, 10); }
+async function setCourses(list) {
+  try { await S.db.doc('students/' + S.sid).update({ courses: list }); } catch (err) { setNote(writeErr(err)); }
+}
+async function examItems(id, fn) {
+  const e = S.exams.find(x => x.id === id); if (!e) return;
+  try { await S.db.doc('tasks/' + id).update({ items: fn(e.items || []) }); } catch (err) { setNote(writeErr(err)); }
+}
+function examItem(id, itemId, fn) { return examItems(id, l => l.map(it => it.id === itemId ? fn(it) : it).filter(Boolean)); }
+async function saveExam() {
+  const ef = S.ef;
+  const name = (ef.name || '').trim(), items = (ef.items || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (!name) return setNote('시험 이름을 적어 주세요.');
+  if (!ef.date) return setNote('시험 날짜를 골라 주세요.');
+  setNote('');
+  try {
+    await S.db.collection('tasks').doc().set({ sid: S.sid, kind: 'exam', subj: fitSubj(ef.subj), name, date: ef.date, items: items.map(text => ({ id: uid(), text, done: false })), createdAt: Date.now() });
+    S.ef = { subj: ef.subj, name: '중간고사', date: '', items: '' }; S.examOpen = false; render();
+  } catch (err) { setNote(writeErr(err)); }
+}
+async function examToToday(id, itemId) {
+  const e = S.exams.find(x => x.id === id), it = e && (e.items || []).find(x => x.id === itemId); if (!it) return;
+  if (S.tasks.some(t => t.examId === id && t.itemId === itemId && t.date === today())) { setNote('이미 오늘 할 일에 있어요.'); return; }
+  try {
+    await S.db.collection('tasks').doc().set({ sid: S.sid, date: today(), subj: e.subj, text: it.text, how: `${e.name} 대비`, target: 0, done: false, examId: id, itemId, createdAt: Date.now() });
+    setNote(`'${it.text}'을(를) 오늘 할 일에 넣었어요.`); setTimeout(() => setNote(''), 2500);
+  } catch (err) { setNote(writeErr(err)); }
 }
 async function removeTask(id) {
   try { await S.db.doc('tasks/' + id).delete(); } catch (err) { setNote(writeErr(err)); }

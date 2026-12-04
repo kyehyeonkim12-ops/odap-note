@@ -173,17 +173,19 @@ function drawGate() {
       <button class="alt" data-g="reset">비밀번호를 잊었어요</button>${docLinks}`);
   } else if (G.mode === 'signup') {
     const coach = G.role === 'coach';
+    const univ = G.level === 'univ';
     const age = ageOf(G.f.birth);
     const kid = !coach && age !== null && age < 14;
     gate(`${brand}<p>${coach ? '학생은 가입할 때 선생님 이름을 적어요. 이름을 적은 학생만 선생님 화면에 보여요.' : '내 코치 선생님 이름을 정확히 적어 주세요. 그 선생님에게만 내 기록이 보여요.'}</p>
       <label>나는</label><div class="roles"><button class="opt ${!coach ? 'on' : ''}" data-g="role" data-v="student">학생</button><button class="opt ${coach ? 'on' : ''}" data-g="role" data-v="coach">코치</button></div>
+      ${coach ? '' : `<div class="roles" style="margin-top:6px"><button class="opt ${!univ ? 'on' : ''}" data-g="level" data-v="high">중·고등학생</button><button class="opt ${univ ? 'on' : ''}" data-g="level" data-v="univ">대학생</button></div>`}
       ${field('name', '이름', 'text', coach ? '김선생' : '김민지')}
       ${field('birth', '생년월일 6자리', 'text', '예: 031301')}
       ${coach ? field('phone', '전화번호', 'tel', '010-1234-5678') : ''}
       ${field('email', '이메일', 'email', 'you@example.com')}
       ${field('npw', '비밀번호 (영문+숫자 8자 이상)', 'password', '')}
       ${field('npw2', '비밀번호 한 번 더', 'password', '')}
-      ${coach ? '' : field('coach', '코치 선생님 이름', 'text', '예: 김선생')}
+      ${coach ? '' : field('coach', univ ? '코치 선생님 이름 (없으면 비워 두세요)' : '코치 선생님 이름', 'text', '예: 김선생')}
       ${kid ? `<div class="kid"><b>만 14세 미만이에요.</b> 법에 따라 보호자(부모님) 동의가 필요해요.${field('gphone', '보호자 연락처', 'tel', '010-0000-0000')}${chk('guard', '보호자에게 개인정보 수집·이용 동의를 받았어요')}</div>` : ''}
       ${chk('agree', '<b>(필수)</b> 개인정보 수집·이용에 동의해요')}
       ${pickList()}
@@ -194,6 +196,7 @@ function drawGate() {
       ${field('coach', '코치 선생님 이름', 'text', '예: 김선생')}
       ${pickList()}
       <button class="bigbtn" data-g="join" ${G.busy ? 'disabled' : ''}>선생님 연결하기</button>${msgs()}
+      ${ME.profile?.level === 'univ' ? '<button class="alt" data-g="solo">코치 없이 혼자 쓸게요</button>' : ''}
       <button class="alt" data-g="logout">다른 계정으로 로그인</button>`);
   } else if (G.mode === 'pw') {
     gate(`${brand}<p>새 비밀번호는 영문과 숫자를 섞어 8자 이상으로 정해 주세요.</p>
@@ -243,6 +246,9 @@ document.addEventListener('click', async e => {
   switch (b.dataset.g) {
     case 'toSignup': G.mode = 'signup'; G.found = null; drawGate(); break;
     case 'toLogin': G.mode = 'login'; drawGate(); break;
+    case 'linkCoach': G.mode = 'join'; G.found = null; drawGate(); break;
+    case 'level': G.level = b.dataset.v; drawGate(); break;
+    case 'solo': ME.profile.solo = true; await enter(); break;
     case 'role': G.role = b.dataset.v; G.found = null; drawGate(); break;
     case 'logout': await signOut(auth); location.reload(); break;
     case 'login': await run(async () => {
@@ -271,11 +277,12 @@ document.addEventListener('click', async e => {
       if (!(f.email || '').trim()) throw '이메일을 적어 주세요.';
       if (!okPw(f.npw)) throw '비밀번호를 영문+숫자 8자 이상으로 정해 주세요.';
       if (f.npw !== f.npw2) throw '비밀번호 두 칸이 서로 달라요.';
-      if (!coach && !nameKey(f.coach)) throw '코치 선생님 이름을 적어 주세요.';
+      const univ = !coach && G.level === 'univ';
+      if (!coach && !univ && !nameKey(f.coach)) throw '코치 선생님 이름을 적어 주세요.';
       const kid = !coach && age < 14;
       if (kid && (digits(f.gphone).length < 10 || !G.guard)) throw '만 14세 미만은 보호자 연락처와 보호자 동의가 필요해요.';
       if (!G.agree) throw '개인정보 수집·이용에 동의해 주세요.';
-      G.pending = { role: G.role, name: f.name.trim(), phone: digits(f.phone), coach: (f.coach || '').trim(), birth: f.birth, kid, gphone: kid ? digits(f.gphone) : '' };
+      G.pending = { role: G.role, level: coach ? '' : (univ ? 'univ' : 'high'), name: f.name.trim(), phone: digits(f.phone), coach: (f.coach || '').trim(), birth: f.birth, kid, gphone: kid ? digits(f.gphone) : '' };
       const cred = await createUserWithEmailAndPassword(auth, f.email.trim(), f.npw);
       await finishProfile(cred.user.uid);
     }); break;
@@ -308,11 +315,13 @@ async function finishProfile(uid) {
   const now = Date.now();
   await setDoc(doc(fs, 'users', uid), {
     name: p.name, role: p.role, classId, goal: 180, createdAt: now, birth: p.birth, privacyAgreedAt: now,
+    ...(p.role === 'student' ? { level: p.level || 'high', courses: [] } : {}),
     ...(p.role === 'coach' ? { phone: p.phone } : { coachName: p.coach }),
     ...(p.kid ? { under14: true, guardianPhone: p.gphone, guardianAgreedAt: now } : {}),
   });
   if (p.role === 'student') {
-    ME.profile = { name: p.name, role: 'student', classId: '' };
+    ME.profile = { name: p.name, role: 'student', classId: '', level: p.level };
+    if (p.level === 'univ' && !nameKey(p.coach)) { G.pending = null; return; } // 대학생은 코치 없이도 쓸 수 있다
     try { await linkCoach(uid, p.coach); } catch (err) { G.mode = 'join'; G.msg = typeof err === 'string' ? err : errText(err); }
     if (G.found && G.found.length > 1) G.mode = 'join';
   }
@@ -321,7 +330,8 @@ async function finishProfile(uid) {
 
 let entered = false;
 async function enter() {
-  if (!ME.profile.classId) { G.mode = 'join'; drawGate(); return; }
+  // 대학생은 코치 없이 혼자 써도 된다
+  if (!ME.profile.classId && !(ME.profile.role === 'student' && (ME.profile.level === 'univ' || ME.profile.solo))) { G.mode = 'join'; drawGate(); return; }
   try { const c = await getDoc(doc(fs, 'classes', ME.profile.classId)); ME.cls = c.exists() ? { id: c.id, ...c.data() } : null; } catch (e) { ME.cls = null; }
   gate(null);
   if (ME.profile.role === 'coach') { if (location.hash !== '#coach') location.hash = 'coach'; }
@@ -346,7 +356,7 @@ function acctBar() {
   const p = ME.profile, c = ME.cls;
   el.innerHTML = p.role === 'coach'
     ? `<span><b>${esc(p.name)}</b> 코치</span><span>학생이 가입할 때 <span class="code">${esc(p.name)}</span> 을(를) 적으면 연결돼요</span>${acctLinks}`
-    : `<span><b>${esc(p.name)}</b> 학생${c ? ' · ' + esc(c.name) + ' 선생님' : ''}</span>${acctLinks}`;
+    : `<span><b>${esc(p.name)}</b> ${p.level === 'univ' ? '대학생' : '학생'}${c ? ' · ' + esc(c.name) + ' 선생님' : ''}</span>${p.level === 'univ' && !c ? '<button data-g="linkCoach">코치 연결</button>' : ''}${acctLinks}`;
 }
 
 onAuthStateChanged(auth, async user => {
